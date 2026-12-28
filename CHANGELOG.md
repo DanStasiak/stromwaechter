@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.3
+- New on the page: your inverter with status, yield, and power, voltage and current of every part and phase. All its other readings are one tap away. It finds the sensors by itself.
+- DE: Neu auf der Seite: dein Wechselrichter mit Status, Ertrag und Leistung, Spannung und Stromstärke jedes Teils und jeder Phase. Alle weiteren Werte sind einen Tipp entfernt. Er findet die Sensoren selbst.
+
 ## 0.1.2
 - What draws power at night: uses the names from your Energy dashboard and leaves out meters of the whole house.
 - A freezer that had not run yet when its recording began is no longer listed as standing still.

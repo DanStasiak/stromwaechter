@@ -18,6 +18,7 @@ Eine Hausbatterie stand 65 sonnige Tage lang still. Der Strom ging für wenig Ge
 - **Nacht:** Das Haus braucht in seiner ruhigsten Stunde mehr als sonst, also läuft etwas Neues rund um die Uhr.
 - **Gefrier- und Kühlschränke:** Einer lief seit Stunden nicht, oder sein Zähler ist verstummt.
 - **Er blickt zurück.** Gleich nach dem Einrichten liest er bis zu 400 Tage deiner Aufzeichnungen und zeigt, was er wann bemerkt hätte. So siehst du sofort, ob er zu deinem Haus passt.
+- **Dein Wechselrichter auf einen Blick:** Status, Ertrag und Leistung, Spannung und Stromstärke jedes Teils und jeder Phase. Die Sensoren findet er selbst.
 - **Was zieht nachts Strom?** Eine Liste deiner Geräte mit Zähler, und welche mehr ziehen als vorher.
 - **Mit KI erklären (freiwillig).** Mit einem [AI Task](https://www.home-assistant.io/integrations/ai_task/) in Home Assistant nennt ein Knopf wahrscheinliche Ursachen, was du zuerst ansehen solltest, und schreibt eine Nachricht an den Installateur. Du verschickst sie selbst.
 - **Nachrichten** aufs Handy, per WhatsApp oder E-Mail: eine für jede Sache, einmal in der Woche eine Erinnerung und eine, wenn wieder alles gut ist. Ein Gefrierschrank kann nicht warten, alles andere kommt am Tag.
