@@ -104,6 +104,15 @@ async def ws_known(hass, guard, connection, msg):
     guard.set_known(msg["key"], not msg["undo"])
 
 
+@_command(
+    "noted",
+    {vol.Required("keys"): [str], vol.Optional("undo", default=False): bool},
+)
+async def ws_noted(hass, guard, connection, msg):
+    """You have read what was found."""
+    guard.set_noted(msg["keys"], not msg["undo"])
+
+
 @_command("test_message", {vol.Required("targets"): [str]})
 async def ws_test_message(hass, guard, connection, msg):
     """Try the messages before they are needed."""
@@ -137,6 +146,7 @@ def async_register(hass: HomeAssistant) -> None:
         ws_subscribe,
         ws_save_settings,
         ws_known,
+        ws_noted,
         ws_test_message,
         ws_night,
         ws_ask_ai,

@@ -17,7 +17,7 @@ A home battery stood still for 65 sunny days. The power went to the grid for lit
 - **Solar power:** none at all, although the sun should give some.
 - **Night:** the house uses more than usual in its quietest hour, so something new runs around the clock.
 - **Freezers and fridges:** one has not run for hours, or its meter has gone silent.
-- **It looks back.** Right after the set-up it reads up to 400 days of your history and shows what it would have noticed, and when. So you see at once whether it fits your house.
+- **It looks back.** Right after the set-up it reads up to 400 days of your history and shows what it would have noticed, and when. So you see at once whether it fits your house. What you have read moves into a history with one tap.
 - **Your inverter on one card:** status, yield, and power, voltage and current of every part and phase. The sensors are found by themselves.
 - **What draws power at night?** A list of your metered devices, and which of them draw more than before.
 - **Explain with AI (optional).** With an [AI Task](https://www.home-assistant.io/integrations/ai_task/) in Home Assistant, a button names likely causes, what to look at first, and writes a message to the installer. You send it yourself.

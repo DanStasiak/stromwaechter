@@ -117,6 +117,30 @@ async def test_battery_from_history(hass, entry, freezer):
         guard.set_known("nothing", True)
 
 
+async def test_noted(hass, entry):
+    """What you have read moves into the history and comes back on request."""
+    guard = hass.data[DOMAIN]
+    links = await broken_battery(hass, 0)
+    await history(
+        hass,
+        "sensor.battery",
+        lambda d, h: 0 if 20 <= d < 30 else 1000 if 10 <= h < 14 else -1000,
+    )
+    await history(
+        hass, "sensor.level", lambda d, h: 6 if 20 <= d < 30 else 50, unit="%"
+    )
+    await guard.async_save_settings(links)
+    (row,) = guard.snapshot()["past"]
+    assert row["noted"] is None and guard.warnings() == []
+    guard.set_noted([row["key"]], True)
+    assert guard.snapshot()["past"][0]["noted"] == "2026-12-01"
+    assert guard.export()["mem"]["noted"]
+    guard.set_noted([row["key"]], False)
+    assert guard.snapshot()["past"][0]["noted"] is None
+    with pytest.raises(PowerError):
+        guard.set_noted(["nothing"], True)
+
+
 async def test_restart_does_not_say_all_is_well(hass, entry, freezer):
     guard = hass.data[DOMAIN]
     sent = async_mock_service(hass, "notify", "phone")

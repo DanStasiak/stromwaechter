@@ -498,6 +498,8 @@ class Guard:
             (self.mem.get("ai") or {}).pop(key, None)
             changed = True
             if (self.mem.get("known") or {}).pop(key, None):
+                # You knew about it, so its end is no news.
+                self.mem.setdefault("noted", {})[key] = today.isoformat()
                 continue
             # Something that turned into the new normal is not repaired.
             row = next((f for f in self.found if self.key(f) == key), {})
@@ -506,6 +508,7 @@ class Guard:
                 self._send([say(self.hass, "clear", name=name)])
         for key in [k for k in self.mem.get("known") or {} if k not in running]:
             self.mem["known"].pop(key)
+            self.mem.setdefault("noted", {})[key] = today.isoformat()
             changed = True
         if changed:
             self.save()
@@ -597,6 +600,21 @@ class Guard:
         self.save()
         self.tell(True)
 
+    @callback
+    def set_noted(self, keys: list[str], noted: bool) -> None:
+        """You have read about it: it moves into the history."""
+        past = {self.key(f) for f in self.found if f["end"]}
+        if not past.issuperset(keys):
+            raise PowerError("not_found")
+        rows = self.mem.setdefault("noted", {})
+        for key in keys:
+            if noted:
+                rows[key] = dt_util.now().date().isoformat()
+            else:
+                rows.pop(key, None)
+        self.save()
+        self.tell(True)
+
     async def async_night(self) -> list[dict[str, Any]]:
         """Which meters draw power at night, and which of them draw more than before."""
         main = {k for k in self.wanted() if k not in self.settings["devices"]}
@@ -679,6 +697,7 @@ class Guard:
         """Everything the page shows."""
         known = self.mem.get("known") or {}
         ai = self.mem.get("ai") or {}
+        noted = self.mem.get("noted") or {}
 
         def row(item: dict[str, Any]) -> dict[str, Any]:
             key = self.key(item)
@@ -690,6 +709,7 @@ class Guard:
                 "days": self.days(item),
                 "money": self.money(item),
                 "known": known.get(key),
+                "noted": noted.get(key),
                 "ai": ai.get(key),
             }
 

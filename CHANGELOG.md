@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.4
+- Findings from your history can be marked as noted. They leave the page and stay in a history that opens with one tap.
+- What is over is now told in the past tense.
+- DE: Funde aus deinen Aufzeichnungen lassen sich zur Kenntnis nehmen. Sie verschwinden von der Seite und bleiben in einem Verlauf, der sich mit einem Tipp öffnet.
+- DE: Was vorbei ist, steht jetzt in der Vergangenheit.
+
 ## 0.1.3
 - New on the page: your inverter with status, yield, and power, voltage and current of every part and phase. All its other readings are one tap away. It finds the sensors by itself.
 - DE: Neu auf der Seite: dein Wechselrichter mit Status, Ertrag und Leistung, Spannung und Stromstärke jedes Teils und jeder Phase. Alle weiteren Werte sind einen Tipp entfernt. Er findet die Sensoren selbst.
