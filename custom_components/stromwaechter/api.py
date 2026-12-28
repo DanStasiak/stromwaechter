@@ -121,8 +121,20 @@ async def ws_test_message(hass, guard, connection, msg):
 
 @_command("night", write=False)
 async def ws_night(hass, guard, connection, msg):
-    """What draws power at night."""
-    return {"meters": await guard.async_night()}
+    """What draws power at night, and how much of it has a meter."""
+    return {"meters": await guard.async_night(), "house": guard.night_of_house()}
+
+
+@_command("days", {vol.Required("key"): str}, write=False)
+async def ws_days(hass, guard, connection, msg):
+    """The days around one finding."""
+    return guard.days_of(msg["key"])
+
+
+@_command("restore", {vol.Required("data"): dict})
+async def ws_restore(hass, guard, connection, msg):
+    """Settings and notes from a backup."""
+    await guard.async_restore(msg["data"])
 
 
 @_command(
@@ -151,5 +163,7 @@ def async_register(hass: HomeAssistant) -> None:
         ws_night,
         ws_ask_ai,
         ws_export,
+        ws_days,
+        ws_restore,
     ):
         websocket_api.async_register_command(hass, command)

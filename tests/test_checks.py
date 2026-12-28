@@ -169,3 +169,80 @@ def test_signs():
     other = {d: [-v for v in r] for d, r in grid.items()}
     roof = {"r": sun(5000)}
     assert not c.grid_turned(grid, roof) and c.grid_turned(other, roof)
+
+
+def reserve(since, until, low=10, high=50):
+    """A battery that stops at `high` between two days."""
+    power, level, grid = {}, {}, {}
+    for d in days():
+        stop = high if since <= d < until else low
+        level[d] = [stop if h < 10 or h > 20 else 90 for h in range(24)]
+        power[d] = [2000 if h in (10, 11) else 0 for h in range(24)]
+        grid[d] = [400 if h < 10 or h > 20 else -100 for h in range(24)]
+    return power, level, grid
+
+
+def test_battery_stops_early():
+    a = date(2026, 3, 7)
+    assert c.floor(*reserve(a, a), TODAY)[0] == []
+    (row,), _ = c.floor(*reserve(a, a + c.ONE * 12), TODAY)
+    assert (row["start"], row["told"]) == (a, a + 2 * c.ONE)
+    assert (row["usual"], row["floor"]) == (10, 50) and "used_to" not in row
+    assert row["end"] == a + c.ONE * 13
+    (row,), now = c.floor(*reserve(a, TODAY), TODAY)
+    assert row["used_to"] and now["usual"] == 50
+    # In summer it is still half full in the morning, and nothing is bought.
+    power, level, grid = reserve(a, TODAY)
+    grid = {d: [min(v, 0) for v in r] for d, r in grid.items()}
+    assert c.floor(power, level, grid, TODAY)[0] == []
+
+
+def test_battery_size():
+    power, level = {}, {}
+    for d in days(60):
+        watts = [
+            1200 if 9 <= h < 15 else -1200 if 17 <= h < 23 else 0 for h in range(24)
+        ]
+        now, power[d], level[d] = 20.0, watts, []
+        for w in watts:
+            level[d].append(now + w / 1000 / 12 * 100 / 2)
+            now += w / 1000 / 12 * 100
+    size = c.size(power, level)
+    assert set(size) == {"2026-01", "2026-02"}
+    assert all(abs(v - 12) < 0.1 for v in size.values())
+    assert c.size({}, level) == {}
+
+
+def test_freezer_needs_more():
+    a = date(2026, 5, 4)
+    flat = lambda f: {  # noqa: E731
+        d: [30 * (f if a <= d < a + 9 * c.ONE else 1)] * 24 for d in days()
+    }
+    assert c.more(flat(1.4), TODAY) == []
+    (row,) = c.more(flat(2), TODAY)
+    assert (row["start"], row["told"], row["end"]) == (a, a + c.ONE, a + 9 * c.ONE)
+    assert abs(row["daily"] - 1.44) < 0.01 and abs(row["kwh"] - 0.72 * 9) < 0.01
+
+
+def test_usual_pause():
+    top = {d: [60 if h % 3 == 0 else 0 for h in range(24)] for d in days(60)}
+    assert c.usual_pause(top, 1) == 2
+    assert c.usual_pause({START: [60] * 24}, 1) is None
+
+
+def test_month():
+    a, b = START, START + 9 * c.ONE
+    grid = {d: [500] * 12 + [-250] * 12 for d in days(10)}
+    use = {d: [1000] * 24 for d in days(10)}
+    one = {d: [100] * 24 for d in days(10)}
+    row = c.month({"x": one, "y": one}, use, grid, a, b)
+    assert row["house"] == 240 and round(row["solar"], 3) == 48
+    assert row["bought"] == 60 and row["sold"] == 30 and row["own"] == 0.75
+    # Half of the hours are missing: no number is better than a wrong one.
+    assert c.month({"x": one}, use, {}, a, a + 20 * c.ONE) is None
+
+
+def test_night_limit_of_your_own():
+    use = {d: [300 + (150 if d >= date(2026, 6, 1) else 0)] * 24 for d in days(160)}
+    assert len(c.night(use, TODAY)[0]) == 1
+    assert c.night(use, TODAY, 200)[0] == []

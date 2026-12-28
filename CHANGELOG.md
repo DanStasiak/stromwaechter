@@ -1,5 +1,27 @@
 # Changelog
 
+## 0.3.0
+The first regular release, with 20 improvements.
+- New check: the battery stops earlier than before although you buy power, for example because of a reserve.
+- New check: a freezer needs far more than usual, as with a door left ajar.
+- The days behind every finding as small charts, with numbers to copy for the installer.
+- Your months next to the same days a year earlier, on request once a month as a message.
+- How much fits into your battery, now and a year ago, and everything the battery reports on one card.
+- Use at night: a whole year in weeks, what 100 W less would save, how much goes through no meter, and your own limit.
+- Freezers: their usual pause, and suggestions when you set them up.
+- What I could also watch, what all findings cost together, and a hint when the price for sold power is missing.
+- A backup can be loaded again. A tap on a phone message opens the page. The help tells how to find what runs at night.
+- DE: Das erste reguläre Release, mit 20 Verbesserungen.
+- DE: Neue Prüfung: Die Batterie hört früher auf als vorher, obwohl du Strom kaufst, zum Beispiel wegen einer Reserve.
+- DE: Neue Prüfung: Ein Gefrierschrank braucht viel mehr als sonst, etwa bei offener Tür.
+- DE: Zu jedem Fund die Tage als kleine Diagramme, mit Zahlen zum Kopieren für den Installateur.
+- DE: Deine Monate neben denselben Tagen im Jahr davor, auf Wunsch einmal im Monat als Nachricht.
+- DE: Wie viel in deine Batterie passt, jetzt und vor einem Jahr, und alles, was die Batterie meldet, auf einer Karte.
+- DE: Verbrauch in der Nacht: ein ganzes Jahr in Wochen, was 100 W weniger sparen, wie viel durch keinen Zähler läuft, und dein eigener Grenzwert.
+- DE: Gefrierschränke: ihre übliche Pause und Vorschläge beim Einrichten.
+- DE: Worauf ich noch achten könnte, was alle Funde zusammen kosten, und ein Hinweis, wenn der Preis für verkauften Strom fehlt.
+- DE: Eine Sicherung lässt sich wieder laden. Ein Tipp auf die Handynachricht öffnet die Seite. Die Hilfe erklärt, wie du findest, was nachts läuft.
+
 ## 0.1.4
 - Findings from your history can be marked as noted. They leave the page and stay in a history that opens with one tap.
 - What is over is now told in the past tense.

@@ -42,6 +42,8 @@ SETTINGS = vol.Schema(
         # Freezers and fridges
         vol.Optional("devices", default=list): _list(MAX_DEVICES),
         vol.Optional("device_hours", default=5): _num(1, 48),
+        # More than this above the usual use at night counts
+        vol.Optional("night_watts", default=100): _num(50, 2000),
         # None: from the Energy dashboard
         vol.Optional("price", default=None): vol.Any(None, _num(0, 100)),
         # What you get for a kWh you feed in. None: not known
@@ -55,6 +57,8 @@ SETTINGS = vol.Schema(
         ),
         vol.Optional("notify_clear", default=True): cv.boolean,
         vol.Optional("remind", default=True): cv.boolean,
+        # Once a month: what the house used, in plain numbers
+        vol.Optional("summary", default=False): cv.boolean,
     }
 )
 

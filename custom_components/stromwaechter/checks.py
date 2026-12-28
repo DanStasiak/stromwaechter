@@ -38,10 +38,29 @@ SUNNY = 0.45
 # Night: the quietest hour between 1 and 5
 NIGHT = range(1, 5)
 NIGHT_FACTOR = 1.35
-NIGHT_WATTS = 100
+NIGHT_WATTS = 100  # unless you choose another number
 NIGHT_DAYS = 3
 NIGHT_BACK = 28
 NIGHT_KNOWN = 10
+
+# Battery floor: here it stops, although the house buys power
+BUYS = 200  # watts from the grid
+RESTS = 60  # watts in or out of the battery
+FLOOR_HOURS = 3
+FLOOR_UP = 15  # percent higher than before
+FLOOR_LEVEL = 25
+FLOOR_DAYS = 3
+FLOOR_KNOWN = 5
+
+# Battery size: hours with a clear change of the level
+STEP = 4  # percent in an hour
+MOVED = 250  # percent in a month, below that there is too little to go by
+
+# Freezers: use of a whole day against the four weeks before
+MORE_FACTOR = 1.6
+MORE_KWH = 0.3
+MORE_DAYS = 2
+MORE_KNOWN = 10
 
 
 def span(*series: Series) -> list[date]:
@@ -115,6 +134,89 @@ def battery(
             cur = finding("battery", idle[0], day, kwh=lost, spare=all_spare)
             out.append(cur)
     return out, now
+
+
+def floor(
+    power: Series, level: Series, grid: Series, today: date
+) -> tuple[list[dict[str, Any]], dict[str, Any]]:
+    """The battery stops earlier than before, although the house buys power.
+
+    A full battery on a summer night does not count: then nothing is bought.
+    """
+    out: list[dict[str, Any]] = []
+    now: dict[str, Any] = {}
+    known: list[tuple[date, float]] = []
+    high: list[tuple[date, float]] = []
+    cur: dict[str, Any] | None = None
+    calm = 0
+    for day in span(level):
+        if day > today:
+            break
+        rows = zip(
+            level.get(day) or [None] * 24,
+            power.get(day) or [None] * 24,
+            grid.get(day) or [None] * 24,
+            strict=True,
+        )
+        rest = [
+            a
+            for a, b, g in rows
+            if None not in (a, b, g) and g > BUYS and abs(b) < RESTS
+        ]
+        if len(rest) < FLOOR_HOURS:
+            continue
+        value = median(rest)
+        back = [v for d, v in known if (day - d).days <= 2 * NIGHT_BACK]
+        usual = (
+            cur["usual"] if cur else median(back) if len(back) >= FLOOR_KNOWN else None
+        )
+        now = {"last": value, "usual": usual, "day": day}
+        if usual is None or value < max(usual + FLOOR_UP, FLOOR_LEVEL):
+            known.append((day, value))
+            calm += 1
+            if cur is None:
+                high = []
+            elif calm >= 2:
+                cur["end"], cur, high = day, None, []
+            continue
+        calm = 0
+        high.append((day, value))
+        if cur is None and len(high) >= FLOOR_DAYS:
+            cur = finding("floor", high[0][0], day, usual=usual, floor=value)
+            out.append(cur)
+        if cur:
+            cur["floor"] = median(v for _, v in high[-7:])
+            if (day - cur["start"]).days >= NIGHT_BACK:
+                # Four weeks of it: somebody wants it like that.
+                cur["end"], cur["used_to"] = day, True
+                known, high, cur = high, [], None
+    return out, now
+
+
+def size(power: Series, level: Series) -> dict[str, float]:
+    """How many kWh lie between empty and full, for each month.
+
+    Hourly means belong to the middle of the hour. So the change from one to the
+    next goes with the mean of both. Both directions count, so losses cancel out.
+    """
+    moved: dict[str, list[float]] = {}
+    for day in level:
+        a, b = level[day], power.get(day)
+        if not b:
+            continue
+        for hour in range(1, 24):
+            cells = (a[hour - 1], a[hour], b[hour - 1], b[hour])
+            if None in cells:
+                continue
+            x, y, p, q = cells
+            step, kwh = y - x, (p + q) / 2000
+            # Near empty and near full the level is only a guess of the battery.
+            if abs(step) < STEP or step * kwh <= 0 or min(x, y) < 12 or max(x, y) > 95:
+                continue
+            row = moved.setdefault(f"{day:%Y-%m}", [0.0, 0.0])
+            row[0] += abs(step)
+            row[1] += abs(kwh)
+    return {m: k / p * 100 for m, (p, k) in sorted(moved.items()) if p >= MOVED}
 
 
 # ---- solar ----
@@ -261,7 +363,9 @@ def quietest(row: Row | None) -> float | None:
     return min(values) if len(values) >= 3 else None
 
 
-def night(house: Series, today: date) -> tuple[list[dict[str, Any]], dict[str, Any]]:
+def night(
+    house: Series, today: date, watts: float = NIGHT_WATTS
+) -> tuple[list[dict[str, Any]], dict[str, Any]]:
     """Something new runs around the clock."""
     out: list[dict[str, Any]] = []
     known: list[tuple[date, float]] = []
@@ -281,7 +385,7 @@ def night(house: Series, today: date) -> tuple[list[dict[str, Any]], dict[str, A
         if usual is None:
             known.append((day, value))
             continue
-        if value > usual * NIGHT_FACTOR and value > usual + NIGHT_WATTS:
+        if value > usual * NIGHT_FACTOR and value > usual + watts:
             calm = 0
             high.append((day, value))
             if cur is None and len(high) >= NIGHT_DAYS:
@@ -332,6 +436,93 @@ def pauses(top: Series, hours: int, watts: float, today: date) -> list[dict[str,
                 out[-1]["end"] = day
             since, count = None, 0
     return out
+
+
+def usual_pause(top: Series, watts: float) -> int | None:
+    """The longest pause that is normal: only one in a hundred is longer."""
+    runs, count, ran = [], 0, False
+    for day in span(top):
+        for value in top.get(day) or [None] * 24:
+            if value is None:
+                continue
+            if value < watts:
+                count += ran
+                continue
+            if ran:
+                runs.append(count)
+            ran, count = True, 0
+    return sorted(runs)[int(len(runs) * 0.99)] if len(runs) >= 100 else None
+
+
+def more(mean: Series, today: date) -> list[dict[str, Any]]:
+    """A freezer that needs far more than before: a door ajar, ice, or it is failing."""
+    out: list[dict[str, Any]] = []
+    known: list[tuple[date, float]] = []
+    high: list[tuple[date, float]] = []
+    cur: dict[str, Any] | None = None
+    for day in span(mean):
+        values = [v for v in mean.get(day) or () if v is not None]
+        # Only whole days: it draws unevenly.
+        if day >= today or len(values) < 22:
+            continue
+        kwh = sum(values) / len(values) * 24 / 1000
+        back = [v for d, v in known if (day - d).days <= NIGHT_BACK]
+        usual = (
+            cur["usual"] if cur else median(back) if len(back) >= MORE_KNOWN else None
+        )
+        if usual is None or kwh < max(usual * MORE_FACTOR, usual + MORE_KWH):
+            known.append((day, kwh))
+            high = []
+            if cur:
+                cur["end"], cur = day, None
+            continue
+        high.append((day, kwh))
+        if cur is None and len(high) >= MORE_DAYS:
+            cur = finding("device_more", high[0][0], day, usual=usual, daily=0, kwh=0)
+            out.append(cur)
+        if cur:
+            cur["daily"] = median(v for _, v in high[-7:])
+            cur["kwh"] = sum(v - usual for _, v in high)
+            if (day - cur["start"]).days >= NIGHT_BACK:
+                cur["end"], cur["used_to"] = day, True
+                known, high, cur = high, [], None
+    return out
+
+
+# ---- months ----
+
+
+def month(
+    parts: dict[str, Series],
+    house: Series,
+    grid: Series,
+    first: date,
+    last: date,
+) -> dict[str, float] | None:
+    """kWh from one day to another. None when too many hours are missing."""
+    days = [first + ONE * n for n in range((last - first).days + 1)]
+    out: dict[str, float] = {}
+
+    def add(name: str, series: Series, sign: int = 1) -> None:
+        there = sum(1 for d in days for v in series.get(d) or () if v is not None)
+        if series and there >= 0.9 * 24 * len(days):
+            out[name] = sum(energy(series.get(d), sign) or 0 for d in days)
+
+    add("house", house)
+    add("bought", grid)
+    add("sold", grid, -1)
+    made = [s for s in parts.values() if s]
+    sums = []
+    for series in made:
+        before = len(out)
+        add("solar", series)
+        if len(out) > before or "solar" in out:
+            sums.append(out.pop("solar"))
+    if sums and len(sums) == len(made):
+        out["solar"] = sum(sums)
+    if "bought" in out and out.get("house"):
+        out["own"] = max(0.0, 1 - out["bought"] / out["house"])
+    return out or None
 
 
 # ---- signs ----

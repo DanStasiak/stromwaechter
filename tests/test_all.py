@@ -258,6 +258,63 @@ async def test_ai(hass, entry, hass_ws_client):
     assert guard.snapshot()["warnings"][0]["ai"]["letter"] == "Dear all"
 
 
+async def test_days_and_backup(hass, entry, hass_ws_client):
+    """The numbers behind a finding, and everything back from a file."""
+    guard = hass.data[DOMAIN]
+    links = await broken_battery(hass)
+    await guard.async_save_settings({**links, "night_watts": 150})
+    key = guard.key(guard.warnings()[0])
+    client = await hass_ws_client(hass)
+
+    async def ask(kind, **more):
+        await client.send_json_auto_id({"type": f"{DOMAIN}/{kind}", **more})
+        return await client.receive_json()
+
+    data = (await ask("days", key=key))["result"]
+    assert [x["name"] for x in data["columns"]] == ["charged", "sold", "bought"]
+    assert len(data["days"]) == 17 and data["from"] == "2026-11-22"
+    assert (
+        data["columns"][0]["values"][0] == 4 and data["columns"][0]["values"][-1] == 0
+    )
+    assert (await ask("days", key="x"))["error"]["code"] == "no_days"
+    guard.set_known(key, True)
+    kept = json.loads(json.dumps(guard.export()))
+    await guard.async_save_settings({})
+    assert (await ask("restore", data={"x": 1}))["error"]["code"] == "no_backup"
+    assert (await ask("restore", data=kept))["success"]
+    assert guard.settings["night_watts"] == 150 and guard.warnings() == []
+    assert [f["key"] for f in guard.snapshot()["known"]] == [key]
+
+
+async def test_message_of_the_month(hass, entry, freezer):
+    """On the first of the month, once, and never when it is off."""
+    guard = hass.data[DOMAIN]
+    sent = async_mock_service(hass, "notify", "mobile_app_dan")
+    await history(hass, "sensor.house", lambda d, h: 500, days=62)
+    links = {"house": "sensor.house", "notify": ["notify.mobile_app_dan"]}
+    await guard.async_save_settings(links)
+    await go(hass, freezer, 5)
+    assert not sent
+    await guard.async_save_settings({**links, "summary": True})
+    await go(hass, freezer, 60 * 24, 30)
+    (call,) = sent
+    assert call.data["message"] == "November 2026: the house used 360 kWh."
+    assert call.data["data"]["url"] == "/stromwaechter"
+    row = {
+        "start": "2026-11-01",
+        "now": {"house": 500, "solar": 100, "bought": 400, "sold": 0.2, "own": 0.2},
+        "before": {"house": 600},
+    }
+    hass.config.language = "de"
+    guard.settings["price"] = 0.5
+    assert guard.month_words(row).splitlines() == [
+        "November 2026: Das Haus brauchte 500 kWh. Im Jahr davor: 600 kWh.",
+        "Die Sonne gab 100 kWh.",
+        "Gekauft: 400 kWh. Das sind etwa 200 EUR.",
+        "20 % deines Stroms waren dein eigener.",
+    ]
+
+
 async def test_page_and_rights(
     hass, entry, hass_ws_client, hass_read_only_access_token
 ):
@@ -291,7 +348,9 @@ def test_files_fit_together():
     page = (ROOT / "frontend" / "panel.js").read_text()
     used = set(re.findall(r'this\.t\("(\w+)"', page))
     known = set(re.findall(r"[{,\s](\w+): (?:\[|FAM\.TX)", page))
-    assert (
-        used - known - {"good", "fair", "poor", "unknown", "f_", "h_", "s_", "g_"}
-        == set()
-    )
+    assert {u for u in used if not u.endswith("_")} - known - {
+        "good",
+        "fair",
+        "poor",
+        "unknown",
+    } == set()

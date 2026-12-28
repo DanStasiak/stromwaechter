@@ -14,7 +14,7 @@ from homeassistant.exceptions import HomeAssistantError
 from homeassistant.util import dt as dt_util
 
 from . import checks
-from .guard import Guard, PowerError
+from .guard import MEAN, Guard, PowerError
 
 _LOGGER = logging.getLogger(__name__)
 LANGUAGES = {"de": "German", "en": "English"}
@@ -49,6 +49,8 @@ KIND = {
     "battery": "The home battery did not charge although at least 3 kWh of solar power a day went to the grid",
     "no_solar": "The solar system made no power at all",
     "solar_part": "One part of the solar system makes less than it should, compared with the other parts two weeks earlier",
+    "floor": "The home battery stops at a higher level than before although the house buys power from the grid. A reserve for power cuts in its settings is the most likely reason, and may be wanted",
+    "device_more": "A freezer or fridge needs far more energy a day than in the four weeks before",
     "night": "The house draws more power than usual in the quietest hour of the night, so something new runs around the clock",
     "device": "A freezer or fridge has not run for hours",
     "device_silent": "The power meter of a freezer or fridge gives no reading",
@@ -102,6 +104,18 @@ async def facts(hass: HomeAssistant, guard: Guard, item: dict[str, Any]) -> str:
             {"charged": power, "discharged": power, "sold": grid, "bought": grid},
             {"discharged", "sold"},
         )
+    elif kind == "floor":
+        lines.append(f"It stops at: {item['floor']:.0f} %")
+        lines.append(f"Before it went down to: {item['usual']:.0f} %")
+        table(
+            16,
+            {"charged": power, "discharged": power, "sold": grid, "bought": grid},
+            {"discharged", "sold"},
+        )
+    elif kind == "device_more":
+        lines.append(f"Usual: {item['usual']:.2f} kWh a day")
+        lines.append(f"Now: {item['daily']:.2f} kWh a day")
+        table(24, {"used": guard._series.get(item["part"] + MEAN, {})}, set())
     elif kind in ("solar_part", "no_solar"):
         if kind == "solar_part":
             lines.append(f"It makes {item['ratio']:.0%} of what it should")

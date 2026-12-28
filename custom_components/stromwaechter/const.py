@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 DOMAIN = "stromwaechter"
-VERSION = "0.1.4"
+VERSION = "0.3.0"
 STORAGE_VERSION = 1
 CONF_ADMIN_ONLY = "admin_only"
 URL_STATIC = "/stromwaechter_static"
@@ -21,6 +21,8 @@ WARNINGS = {
     "no_solar": POOR,
     "device": POOR,
     "solar_part": FAIR,
+    "floor": FAIR,
+    "device_more": FAIR,
     "night": FAIR,
     "device_silent": FAIR,
     "silent": FAIR,
@@ -38,3 +40,5 @@ RAN = 1  # the same for the hourly means of the past
 DEVICE_SILENT = 2  # hours without a reading
 SENSOR_SILENT = 24  # hours
 NOTES = 60  # findings kept
+DAYS_SHOWN = 120  # in the chart of one finding
+AROUND = 7  # days before and after it

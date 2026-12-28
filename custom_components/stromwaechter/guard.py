@@ -24,7 +24,9 @@ from homeassistant.util import dt as dt_util
 
 from . import checks
 from .const import (
+    AROUND,
     DAYS_BACK,
+    DAYS_SHOWN,
     DEVICE_SILENT,
     DOMAIN,
     EVENING,
@@ -45,12 +47,14 @@ from .const import (
     WARNINGS,
 )
 from .house import SETTINGS, linked
-from .notify import async_send, say
+from .notify import async_send, month_name, say
 
 _LOGGER = logging.getLogger(__name__)
 TICK = timedelta(seconds=60)
 SAVE_DELAY = 5
 GONE = ("unknown", "unavailable", "")
+# The daily use of a freezer needs the mean, all other checks of it the highest value.
+MEAN = "|mean"
 WATT = {"mW": 0.001, "W": 1, "kW": 1000, "MW": 1e6}
 
 
@@ -103,7 +107,8 @@ def read_hours(
 ) -> dict[str, checks.Series]:
     """Hourly values from the long-term statistics. Runs in the executor."""
     out: dict[str, checks.Series] = {}
-    for entity_id, kind in wanted.items():
+    for name, kind in wanted.items():
+        entity_id = name.removesuffix(MEAN)
         rows = statistics.statistics_during_period(
             hass, start, None, {entity_id}, "hour", {"power": "W"}, {kind}
         )
@@ -111,7 +116,7 @@ def read_hours(
         for row in rows.get(entity_id, []):
             at = dt_util.as_local(dt_util.utc_from_timestamp(row["start"]))
             series.setdefault(at.date(), [None] * 24)[at.hour] = row.get(kind)
-        out[entity_id] = series
+        out[name] = series
     return out
 
 
@@ -210,7 +215,8 @@ class Guard:
         s = self.settings
         out = {e: "mean" for e in [*s["solar"], s["battery"], s["level"]] if e}
         out |= {e: "mean" for e in (s["grid"], s["house"]) if e}
-        return out | {e: "max" for e in s["devices"] if e not in out}
+        out |= {e: "max" for e in s["devices"] if e not in out}
+        return out | {e + MEAN: "mean" for e in s["devices"]}
 
     async def async_hour(self, _now: Any = None) -> None:
         """Every hour there is one more hour. Once a day everything is read afresh."""
@@ -290,6 +296,11 @@ class Guard:
         if (s["battery"] or s["level"]) and s["grid"]:
             out, facts["battery"] = checks.battery(power, level, grid, today)
             found += out
+        if s["battery"] and s["level"]:
+            if s["grid"]:
+                out, _now = checks.floor(power, level, grid, today)
+                found += out
+            facts["size"] = self._size(checks.size(power, level))
         if len(parts) > 1:
             out, facts["solar_part"] = checks.solar_parts(parts, today)
             found += out
@@ -300,14 +311,25 @@ class Guard:
             out, facts["no_solar"] = checks.no_solar(parts, running, today)
             found += out
         if s["house"]:
-            out, facts["night"] = checks.night(house, today)
+            out, facts["night"] = checks.night(house, today, s["night_watts"])
             nights = facts["night"].pop("nights")
             facts["night"]["nights"] = dict(list(nights.items())[-60:])
+            weeks: dict[date, list[float]] = {}
+            for day, watts in nights.items():
+                monday = day - timedelta(days=day.weekday())
+                weeks.setdefault(monday, []).append(watts)
+            facts["night"]["weeks"] = {
+                d: checks.median(v) for d, v in list(weeks.items())[-53:]
+            }
             found += out
+        facts["months"] = self._months(parts, house, grid, today)
         for entity_id in s["devices"]:
             series = self._series.get(entity_id, {})
             for item in checks.pauses(series, int(s["device_hours"]), RAN, today):
                 found.append({**item, "part": entity_id})
+            for item in checks.more(self._series.get(entity_id + MEAN, {}), today):
+                found.append({**item, "part": entity_id})
+            facts.setdefault("pause", {})[entity_id] = checks.usual_pause(series, RAN)
         hints = []
         if checks.battery_turned(power, level):
             hints.append("battery_flip")
@@ -315,6 +337,46 @@ class Guard:
             hints.append("grid_flip")
         found.sort(key=lambda f: f["start"])
         return _iso(found), _iso(facts), hints
+
+    @staticmethod
+    def _size(months: dict[str, float]) -> dict[str, float] | None:
+        """The size of the battery now and a year ago, each from up to three months."""
+        if not months:
+            return None
+        newest = list(months)[-3:]
+        out = {"now": checks.median([months[m] for m in newest])}
+        year = [f"{int(m[:4]) - 1}{m[4:]}" for m in newest]
+        if len(old := [months[m] for m in year if m in months]) == len(newest):
+            out["before"] = checks.median(old)
+        return out
+
+    @staticmethod
+    def _months(
+        parts: dict[str, checks.Series],
+        house: checks.Series,
+        grid: checks.Series,
+        today: date,
+    ) -> dict[str, Any]:
+        """This month up to yesterday and the month before, each with the year before."""
+        yesterday = today - timedelta(days=1)
+        last = today.replace(day=1) - timedelta(days=1)
+        spans = {"last": (last.replace(day=1), last)}
+        if today.day > 1:
+            spans["this"] = (today.replace(day=1), yesterday)
+        out: dict[str, Any] = {}
+        for name, (start, end) in spans.items():
+            if (now := checks.month(parts, house, grid, start, end)) is None:
+                continue
+            days = (end - start).days
+            old = start.replace(year=start.year - 1)
+            # February does not always have a 29th.
+            until = min(
+                old + timedelta(days=days),
+                (old + timedelta(days=32)).replace(day=1) - timedelta(days=1),
+            )
+            before = checks.month(parts, house, grid, old, until)
+            out[name] = {"start": start, "end": end, "now": now, "before": before}
+        return out
 
     def _merge(self, found: list[dict[str, Any]]) -> None:
         """What is older than the history stays as it was noted."""
@@ -459,6 +521,7 @@ class Guard:
         """Every minute: the devices, the messages, the page."""
         if self.ready:
             self._speak(self.warnings())
+            self._sum_up()
         self.tell()
 
     @callback
@@ -513,6 +576,49 @@ class Guard:
         if changed:
             self.save()
 
+    @callback
+    def _sum_up(self) -> None:
+        """Once a month in plain numbers, on one of the first days."""
+        now = dt_util.now()
+        if not self.settings["summary"] or now.day > 5:
+            return
+        if not MORNING <= now.hour < EVENING:
+            return
+        row = (self.facts.get("months") or {}).get("last")
+        month = f"{now:%Y-%m}"
+        # Just after midnight the numbers are still those of the month before.
+        if self.mem.get("summary") == month or not row:
+            return
+        if date.fromisoformat(row["end"]) != now.date().replace(day=1) - timedelta(1):
+            return
+        self.mem["summary"] = month
+        self._send([self.month_words(row)])
+        self.save()
+
+    def month_words(self, row: dict[str, Any]) -> str:
+        """One month as a message."""
+        now, before = row["now"], row["before"] or {}
+        start = date.fromisoformat(row["start"])
+        month = f"{month_name(self.hass, start.month)} {start.year}"
+        if "house" in now:
+            house = f"{now['house']:.0f}"
+            lines = [say(self.hass, "month", month=month, house=house)]
+        else:
+            lines = [say(self.hass, "month_no_house", month=month)]
+        if "house" in now and "house" in before:
+            lines[0] += " " + say(self.hass, "before", kwh=f"{before['house']:.0f}")
+        for name in ("solar", "bought", "sold"):
+            if name not in now or (name == "sold" and now[name] < 0.5):
+                continue
+            line = say(self.hass, name, kwh=f"{now[name]:.0f}")
+            if name == "bought" and (price := self.price()) is not None:
+                money = f"{now[name] * price:.0f} {self.hass.config.currency}"
+                line += " " + say(self.hass, "cost", money=money)
+            lines.append(line)
+        if "own" in now and "solar" in now:
+            lines.append(say(self.hass, "own", share=f"{now['own'] * 100:.0f}"))
+        return "\n".join(lines)
+
     def name(self, item: dict[str, Any]) -> str:
         """The name of a sensor, without the words that every meter has."""
         part = item.get("part")
@@ -531,6 +637,10 @@ class Guard:
             watts=f"{item.get('watts') or 0:.0f}",
             less=f"{(1 - min(item.get('ratio') or 0, 1)) * 100:.0f}",
             hours=f"{self.settings['device_hours']:g}",
+            floor=f"{item.get('floor') or 0:.0f}",
+            usual=f"{item.get('usual') or 0:.0f}",
+            daily=f"{item.get('daily') or 0:.1f}",
+            usual_kwh=f"{item.get('usual') or 0:.1f}",
         )
         price = self.price()
         if item["id"] == "night" and price is not None:
@@ -577,7 +687,7 @@ class Guard:
             rows = self.mem.get(name) or {}
             self.mem[name] = {k: v for k, v in rows.items() if k in self.wanted()}
         # Only the messages changed: nothing to look back for.
-        rest = ("notify", "notify_clear", "remind", "price", "feed_in")
+        rest = ("notify", "notify_clear", "remind", "summary", "price", "feed_in")
         if any(before[k] != settings[k] for k in settings if k not in rest):
             self.ready = False
             self.found = []
@@ -614,6 +724,77 @@ class Guard:
                 rows.pop(key, None)
         self.save()
         self.tell(True)
+
+    async def async_restore(self, data: dict[str, Any]) -> None:
+        """Take the settings and what you have noted from a backup."""
+        settings, mem = data.get("settings"), data.get("mem")
+        if not isinstance(settings, dict):
+            raise PowerError("no_backup")
+        await self.async_save_settings(settings)
+        for name in ("noted", "known"):
+            rows = mem.get(name) if isinstance(mem, dict) else None
+            for key, day in rows.items() if isinstance(rows, dict) else ():
+                if isinstance(key, str) and isinstance(day, str):
+                    self.mem.setdefault(name, {})[key[:300]] = day[:10]
+        self.async_tick()
+        await self.async_flush()
+        self.tell(True)
+
+    def days_of(self, key: str) -> dict[str, Any]:
+        """The days around one finding, as a chart shows them."""
+        item = next((f for f in [*self.live(), *self.found] if self.key(f) == key), {})
+        s = self.settings
+        grid = self._of("grid", s["grid_flip"])
+        power = self._of("battery", s["battery_flip"])
+        level = self._of("level")
+        columns: list[tuple[str, str, Callable[[date], float | None]]] = []
+
+        def kwh(name: str, series: checks.Series, sign: int = 1) -> None:
+            if series:
+                columns.append(
+                    (name, "kWh", lambda d: checks.energy(series.get(d), sign))
+                )
+
+        kind = item.get("id")
+        if kind in ("battery", "floor"):
+            kwh("charged", power)
+            if kind == "floor" and level:
+
+                def lowest(day: date) -> float | None:
+                    rows = [v for v in level.get(day) or () if v is not None]
+                    return min(rows) if rows else None
+
+                columns.append(("lowest", "%", lowest))
+            kwh("sold", grid, -1)
+            kwh("bought", grid)
+        elif kind in ("solar_part", "no_solar"):
+            for entity_id in s["solar"]:
+                kwh(self.name({"part": entity_id}), self._series.get(entity_id, {}))
+        elif kind == "night":
+            house = self._of("house")
+            columns.append(("quiet", "W", lambda d: checks.quietest(house.get(d))))
+        elif kind in ("device", "device_more"):
+            kwh("used", self._series.get(item["part"] + MEAN, {}))
+        if not columns:
+            raise PowerError("no_days")
+        today = dt_util.now().date()
+        start = date.fromisoformat(item["start"][:10])
+        end = date.fromisoformat(item["end"][:10]) if item.get("end") else today
+        first = start - timedelta(days=AROUND)
+        last = min(end + timedelta(days=AROUND), today)
+        days = [first + timedelta(days=n) for n in range((last - first).days + 1)]
+        days = days[:DAYS_SHOWN]
+        return _iso(
+            {
+                "from": start,
+                "to": end,
+                "days": days,
+                "columns": [
+                    {"name": n, "unit": u, "values": [f(d) for d in days]}
+                    for n, u, f in columns
+                ],
+            }
+        )
 
     async def async_night(self) -> list[dict[str, Any]]:
         """Which meters draw power at night, and which of them draw more than before."""
@@ -661,6 +842,17 @@ class Guard:
                 out.setdefault(key, []).append(item["name"])
         # A double switch has two names: then the name of the sensor says more.
         return {k: v[0] for k, v in out.items() if len(v) == 1}
+
+    def night_of_house(self) -> float | None:
+        """The mean of the last three nights, to compare with the single meters."""
+        s = self.settings
+        house = self._of("house") or self._of("grid", s["grid_flip"])
+        out = []
+        for day in sorted(house)[-4:]:
+            values = [v for h in checks.NIGHT if (v := house[day][h]) is not None]
+            if len(values) >= 3:
+                out.append(sum(values) / len(values))
+        return round(checks.median(out[-3:]), 1) if out and s["house"] else None
 
     def _night_rows(
         self, data: dict[str, checks.Series], today: date, most: float
@@ -723,7 +915,7 @@ class Guard:
             "past": [row(f) for f in reversed(self.found) if f["end"]],
             "facts": self.facts,
             "hints": self.hints,
-            "empty": [e for e in self._series if not self._series[e]],
+            "empty": [e for e in self._series if not self._series[e] and MEAN not in e],
             "since": self.since,
             "seen": self.mem.get("seen") or {},
             "settings": self.settings,
