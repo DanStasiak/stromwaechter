@@ -14,6 +14,7 @@ import voluptuous as vol
 from homeassistant.components.recorder import get_instance, statistics
 from homeassistant.core import HomeAssistant, State, callback
 from homeassistant.exceptions import ServiceValidationError
+from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.event import (
     async_track_time_change,
     async_track_time_interval,
@@ -599,12 +600,22 @@ class Guard:
     async def async_night(self) -> list[dict[str, Any]]:
         """Which meters draw power at night, and which of them draw more than before."""
         main = {k for k in self.wanted() if k not in self.settings["devices"]}
+        registry = er.async_get(self.hass)
+
+        def device(entity_id: str) -> str | None:
+            entry = registry.async_get(entity_id)
+            return entry.device_id if entry else None
+
+        # Inverter, battery and grid meter have many sensors for the same power.
+        same = {device(e) for e in main} - {None}
+        names = await self._device_names(device)
         ids = await statistics.async_list_statistic_ids(self.hass, None, "mean")
         wanted = {
             r["statistic_id"]: "mean"
             for r in ids
             if r.get("unit_class") == "power"
             and r["statistic_id"] not in main
+            and device(r["statistic_id"]) not in same
             and self.hass.states.get(r["statistic_id"])
         }
         start = dt_util.start_of_local_day() - timedelta(days=35)
@@ -612,7 +623,26 @@ class Guard:
             read_hours, self.hass, wanted, start
         )
         most = (self.facts.get("night") or {}).get("last") or 1e9
-        return self._night_rows(data, dt_util.now().date(), most)
+        rows = self._night_rows(data, dt_util.now().date(), most)
+        for row in rows:
+            row["name"] = names.get(device(row["entity_id"])) or row["name"]
+        return rows
+
+    async def _device_names(
+        self, device: Callable[[str], str | None]
+    ) -> dict[str | None, str]:
+        """What you call your devices in the Energy dashboard."""
+        if "energy" not in self.hass.config.components:
+            return {}
+        from homeassistant.components.energy.data import async_get_manager
+
+        data = (await async_get_manager(self.hass)).data or {}
+        out: dict[str | None, list[str]] = {}
+        for item in data.get("device_consumption") or []:
+            if item.get("name") and (key := device(item["stat_consumption"])):
+                out.setdefault(key, []).append(item["name"])
+        # A double switch has two names: then the name of the sensor says more.
+        return {k: v[0] for k, v in out.items() if len(v) == 1}
 
     def _night_rows(
         self, data: dict[str, checks.Series], today: date, most: float
@@ -630,7 +660,7 @@ class Guard:
                 continue
             now = checks.median(new)
             before = checks.median(old) if len(old) >= 7 else None
-            if now < 2 or now > most * 1.1:
+            if now < 2 or now > most * 0.8:
                 continue
             state = self.hass.states.get(entity_id)
             out.append(

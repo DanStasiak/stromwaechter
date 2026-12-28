@@ -311,7 +311,8 @@ def night(house: Series, today: date) -> tuple[list[dict[str, Any]], dict[str, A
 def pauses(top: Series, hours: int, watts: float, today: date) -> list[dict[str, Any]]:
     """A freezer that drew nothing for hours. Only whole hours with a reading count."""
     out: list[dict[str, Any]] = []
-    since, count = None, 0
+    # Zeros before it ran for the first time are no pause.
+    since, count, ran = None, 0, False
     for day in span(top):
         if day > today:
             break
@@ -319,8 +320,11 @@ def pauses(top: Series, hours: int, watts: float, today: date) -> list[dict[str,
             if value is None:
                 continue
             if value < watts:
+                if not ran:
+                    continue
                 since, count = since or (day, hour), count + 1
                 continue
+            ran = True
             if since and count >= hours:
                 out.append(
                     finding("device", since[0], since[0], hour=since[1], hours=count)

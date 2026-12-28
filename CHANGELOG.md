@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.2
+- What draws power at night: uses the names from your Energy dashboard and leaves out meters of the whole house.
+- A freezer that had not run yet when its recording began is no longer listed as standing still.
+- DE: Was nachts Strom zieht: nutzt die Namen aus deinem Energie-Dashboard und lässt Zähler des ganzen Hauses weg.
+- DE: Ein Gefrierschrank, der zu Beginn der Aufzeichnung noch nicht lief, gilt nicht mehr als Stillstand.
+
 ## 0.1.1
 - The saving a battery missed now counts what is lost inside a battery.
 - DE: Die entgangene Ersparnis der Batterie zählt jetzt mit, was in einer Batterie verloren geht.

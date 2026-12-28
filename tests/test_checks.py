@@ -150,6 +150,9 @@ def test_pauses():
     (row,) = c.pauses(top, 5, 1, TODAY)
     assert (row["start"], row["hour"], row["hours"]) == (d, 2, 6)
     assert c.pauses(top, 7, 1, TODAY) == []
+    top[START] = [0] * 24
+    top[d] = [0] * 8 + [60] * 16
+    assert c.pauses(top, 5, 1, TODAY) == []
 
 
 def test_signs():
