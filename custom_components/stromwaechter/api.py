@@ -122,7 +122,11 @@ async def ws_test_message(hass, guard, connection, msg):
 @_command("night", write=False)
 async def ws_night(hass, guard, connection, msg):
     """What draws power at night, and how much of it has a meter."""
-    return {"meters": await guard.async_night(), "house": guard.night_of_house()}
+    return {
+        "meters": await guard.async_night(),
+        "house": guard.night_of_house(),
+        **await guard.async_phases(),
+    }
 
 
 @_command("days", {vol.Required("key"): str}, write=False)

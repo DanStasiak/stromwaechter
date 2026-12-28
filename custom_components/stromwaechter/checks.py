@@ -52,6 +52,10 @@ FLOOR_LEVEL = 25
 FLOOR_DAYS = 3
 FLOOR_KNOWN = 5
 
+# Phases: together they must match the grid sensor, else they belong to something else
+PHASES_FIT = 0.2
+MOVES = 50  # watts that leave one phase and turn up on another
+
 # Battery size: hours with a clear change of the level
 STEP = 4  # percent in an hour
 MOVED = 250  # percent in a month, below that there is too little to go by
@@ -562,3 +566,58 @@ def grid_turned(grid: Series, parts: dict[str, Series]) -> bool:
         and median(night_) < -50
         and median(noon) > 100
     )
+
+
+# ---- phases ----
+
+
+def phases(
+    parts: dict[str, Series], grid: Series, power: Series, today: date
+) -> list[dict[str, Any]]:
+    """What each phase draws in the quietest hour of the night, now and before.
+
+    A phase shows what comes from the grid. Hours in which the battery works do not count.
+    """
+    nights: dict[date, dict[str, float]] = {}
+    fits: list[bool] = []
+    for day, row in grid.items():
+        best: tuple[float, dict[str, float]] | None = None
+        for h in NIGHT:
+            total = row[h]
+            values = {k: p[day][h] for k, p in parts.items() if day in p}
+            rest = power[day][h] if day in power else 0 if not power else None
+            if total is None or rest is None or abs(rest) > RESTS or total <= 0:
+                continue
+            if len(values) < len(parts) or any(v is None for v in values.values()):
+                continue
+            fits.append(abs(sum(values.values()) - total) <= PHASES_FIT * total + 20)
+            if best is None or total < best[0]:
+                best = (total, values)
+        if best:
+            nights[day] = best[1]
+    if not fits or sum(fits) < 0.8 * len(fits):
+        return []
+    new = [v for d, v in nights.items() if (today - d).days < 3]
+    old = [v for d, v in nights.items() if (today - d).days >= 7]
+    if not new:
+        return []
+    return [
+        {
+            "entity_id": k,
+            "watts": round(median(v[k] for v in new), 1),
+            "before": round(median(v[k] for v in old), 1) if len(old) >= 7 else None,
+        }
+        for k in parts
+    ]
+
+
+def moved(rows: list[dict[str, Any]]) -> dict[str, Any] | None:
+    """About the same power left one phase and turned up on another."""
+    if len(rows) < 2 or any(r["before"] is None for r in rows):
+        return None
+    diff = {r["entity_id"]: r["watts"] - r["before"] for r in rows}
+    up, down = max(diff, key=diff.get), min(diff, key=diff.get)
+    a, b = diff[up], -diff[down]
+    if min(a, b) < MOVES or min(a, b) < 0.5 * max(a, b):
+        return None
+    return {"from": down, "to": up, "watts": round((a + b) / 2)}

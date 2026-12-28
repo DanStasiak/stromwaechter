@@ -6,6 +6,7 @@ It never switches anything.
 from __future__ import annotations
 
 import logging
+import re
 from collections.abc import Callable
 from datetime import date, datetime, timedelta
 from typing import Any
@@ -55,6 +56,9 @@ SAVE_DELAY = 5
 GONE = ("unknown", "unavailable", "")
 # The daily use of a freezer needs the mean, all other checks of it the highest value.
 MEAN = "|mean"
+PHASE = re.compile(
+    r"(?:l|phase_?|p)([123abc])(?=_|$)(?:_(?:power|leistung))?(?:_\d+)?$"
+)
 WATT = {"mW": 0.001, "W": 1, "kW": 1000, "MW": 1e6}
 
 
@@ -826,6 +830,38 @@ class Guard:
         for row in rows:
             row["name"] = names.get(device(row["entity_id"])) or row["name"]
         return rows
+
+    async def async_phases(self) -> dict[str, Any]:
+        """The three phases of the grid meter at night, found by themselves."""
+        s, registry = self.settings, er.async_get(self.hass)
+        home = {
+            e.device_id
+            for k in ("grid", "house")
+            if s[k] and (e := registry.async_get(s[k])) and e.device_id
+        }
+        found: dict[str, dict[str, str]] = {}
+        for entry in registry.entities.values():
+            hit = PHASE.search(entry.entity_id)
+            state = self.hass.states.get(entry.entity_id)
+            if hit and state and entry.device_id in home:
+                if state.attributes.get("unit_of_measurement") in ("W", "kW"):
+                    key = f"{entry.device_id} {entry.entity_id[: hit.start()]}"
+                    number = str("123abc".index(hit[1].lower()) % 3 + 1)
+                    found.setdefault(key, {})[number] = entry.entity_id
+        start = dt_util.start_of_local_day() - timedelta(days=35)
+        grid = self._of("grid", s["grid_flip"]) or self._of("house")
+        power = self._of("battery", s["battery_flip"])
+        for ids in found.values():
+            if sorted(ids) != ["1", "2", "3"]:
+                continue
+            data = await get_instance(self.hass).async_add_executor_job(
+                read_hours, self.hass, dict.fromkeys(ids.values(), "mean"), start
+            )
+            parts = {ids[n]: data.get(ids[n], {}) for n in "123"}
+            rows = checks.phases(parts, grid, power, dt_util.now().date())
+            if rows:
+                return {"phases": rows, "moved": checks.moved(rows)}
+        return {"phases": [], "moved": None}
 
     async def _device_names(
         self, device: Callable[[str], str | None]

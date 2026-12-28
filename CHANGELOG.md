@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.4.0
+- New: **your use at night by phase.** Tap What draws power at night? and you see which phase draws the most, and which one draws more or less than before. That tells you in which part of the house to look. It needs a grid meter that reports its three phases, and finds them by itself.
+- New: a note when about the same power left one phase and turned up on another. Then something was only plugged in somewhere else, and nothing new draws power.
+- Your battery shows the level of each module, its temperature and its own switches at a glance, for example safe charge. A tap opens the details; Stromwächter itself still switches nothing.
+- DE: Neu: **Dein Verbrauch in der Nacht nach Phasen.** Tippe auf Was zieht nachts Strom?, und du siehst, auf welcher Phase am meisten fließt und auf welcher mehr oder weniger als vorher. So weißt du, in welchem Teil des Hauses du suchen kannst. Dafür braucht es einen Netzzähler, der seine drei Phasen meldet; gefunden werden sie von selbst.
+- DE: Neu: ein Hinweis, wenn etwa dieselbe Leistung von einer Phase auf eine andere gewandert ist. Dann wurde nur etwas an anderer Stelle eingesteckt, und nichts Neues zieht Strom.
+- DE: Deine Batterie zeigt den Füllstand jedes Moduls, ihre Temperatur und ihre eigenen Schalter auf einen Blick, zum Beispiel sicheres Laden. Ein Tipp öffnet die Einzelheiten; Stromwächter selbst schaltet weiterhin nichts.
+
 ## 0.3.1
 - The tip of the bolt and the last letter of the logo are no longer cut off.
 - DE: Die Spitze des Blitzes und der letzte Buchstabe im Logo sind nicht mehr abgeschnitten.

@@ -246,3 +246,28 @@ def test_night_limit_of_your_own():
     use = {d: [300 + (150 if d >= date(2026, 6, 1) else 0)] * 24 for d in days(160)}
     assert len(c.night(use, TODAY)[0]) == 1
     assert c.night(use, TODAY, 200)[0] == []
+
+
+def test_phases():
+    """The quietest hour per phase, and a load that was plugged in somewhere else."""
+    today = date(2026, 12, 28)
+    days = [today - timedelta(days=n) for n in range(30, 0, -1)]
+    parts = {"a": {}, "b": {}, "c": {}}
+    grid = {}
+    for d in days:
+        late = (today - d).days <= 2
+        x, y, z = (150, 60, 270) if late else (250, 60, 175)
+        parts["a"][d], parts["b"][d], parts["c"][d] = [x] * 24, [y] * 24, [z] * 24
+        grid[d] = [x + y + z] * 24
+    rows = c.phases(parts, grid, {}, today)
+    assert [r["watts"] for r in rows] == [150, 60, 270]
+    assert [r["before"] for r in rows] == [250, 60, 175]
+    assert c.moved(rows) == {"from": "a", "to": "c", "watts": 98}
+    # A battery that works at night hides what the house draws
+    busy = {d: [-400] * 24 for d in days}
+    assert c.phases(parts, grid, busy, today) == []
+    # Phases that do not add up to the grid belong to something else
+    assert c.phases(parts, {d: [2000] * 24 for d in days}, {}, today) == []
+    # Only more on one phase is not a move
+    rows[0]["watts"] = 250
+    assert c.moved(rows) is None
