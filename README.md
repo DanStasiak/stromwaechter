@@ -87,7 +87,9 @@ type: custom:stromwaechter-card
 - The binary sensor **Attention** and the event `stromwaechter_warning` are there for your own automations.
 
 ## The family
-[Blattwächter](https://github.com/DanStasiak/blattwaechter), [Wasserwächter](https://github.com/DanStasiak/wasserwaechter), [Luftwächter](https://github.com/DanStasiak/luftwaechter-ha) and [Spawächter](https://github.com/DanStasiak/spawaechter) watch over plants, water, air and the hot tub. All of them work alone.
+<p align="center"><img src="https://raw.githubusercontent.com/DanStasiak/stromwaechter/main/docs/family.webp" width="820" alt="The five guardians side by side"></p>
+
+[Blattwächter](https://github.com/DanStasiak/blattwaechter), [Wasserwächter](https://github.com/DanStasiak/wasserwaechter), [Luftwächter](https://github.com/DanStasiak/luftwaechter-ha) and [Spawächter](https://github.com/DanStasiak/spawaechter) watch over plants, water, air and the hot tub. All of them work alone. Together they share one bar, one look and one language. How they talk to each other: [FAMILY.md](https://github.com/DanStasiak/wasserwaechter/blob/main/docs/FAMILY.md). Try them in the small house on [stasiak.net](https://www.stasiak.net/#house).
 
 ## Support
 Stromwächter is free. If it finds something in your house: [buy me a coffee](https://buymeacoffee.com/dstasiak) or [use PayPal](https://paypal.biz/DanStasiak). More from me: [stasiak.net](https://www.stasiak.net).

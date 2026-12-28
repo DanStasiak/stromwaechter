@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.1
+- The tip of the bolt and the last letter of the logo are no longer cut off.
+- DE: Die Spitze des Blitzes und der letzte Buchstabe im Logo sind nicht mehr abgeschnitten.
+
 ## 0.3.0
 The first regular release, with 20 improvements.
 - New check: the battery stops earlier than before although you buy power, for example because of a reserve.
