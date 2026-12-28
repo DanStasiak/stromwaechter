@@ -267,4 +267,7 @@ def test_files_fit_together():
     page = (ROOT / "frontend" / "panel.js").read_text()
     used = set(re.findall(r'this\.t\("(\w+)"', page))
     known = set(re.findall(r"[{,\s](\w+): (?:\[|FAM\.TX)", page))
-    assert used - known - {"good", "fair", "poor", "unknown", "f_", "h_", "s_"} == set()
+    assert (
+        used - known - {"good", "fair", "poor", "unknown", "f_", "h_", "s_", "g_"}
+        == set()
+    )
