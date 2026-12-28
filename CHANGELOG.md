@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.1
+- The saving a battery missed now counts what is lost inside a battery.
+- DE: Die entgangene Ersparnis der Batterie zählt jetzt mit, was in einer Batterie verloren geht.
+
 ## 0.1.0
 First test version. Please tell me what fits your house and what does not.
 - Notices a battery that does not charge, a solar part that falls behind, days without solar power, a house that uses more at night, and a freezer that stands still.

@@ -20,6 +20,7 @@ EXPORT_KWH = 3
 CHARGE_KWH = 0.3
 FULL_LEVEL = 90
 BATTERY_DAYS = 2
+KEPT = 0.9  # what comes back out of a battery
 
 # Solar parts: the best days of two weeks against the best days of the two weeks before.
 WINDOW = 14
@@ -100,13 +101,13 @@ def battery(
             cur, idle = None, []
             continue
         if cur:
-            cur["kwh"] += min(spare or 0, drawn or 0, best or 5)
+            cur["kwh"] += KEPT * min(spare or 0, drawn or 0, best or 5)
             cur["spare"] += spare or 0
         if spare is None or spare <= EXPORT_KWH:
             continue
         idle.append(day)
         if cur is None and len(idle) >= BATTERY_DAYS:
-            lost = sum(
+            lost = KEPT * sum(
                 min(energy(grid.get(d), -1) or 0, energy(grid.get(d)) or 0, best or 5)
                 for d in idle
             )

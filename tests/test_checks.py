@@ -53,7 +53,7 @@ def test_battery():
     a, b = date(2026, 3, 7), date(2026, 5, 11)
     (row,), _ = c.battery(*house((a, b)), TODAY)
     assert (row["start"], row["told"], row["end"]) == (a, a + c.ONE, b)
-    assert row["spare"] == 65 * 6 and row["kwh"] == 65 * 4
+    assert row["spare"] == 65 * 6 and round(row["kwh"]) == 234
 
 
 def test_battery_in_winter_and_full():
