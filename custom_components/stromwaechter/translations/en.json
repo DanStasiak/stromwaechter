@@ -1,0 +1,49 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Stromwächter",
+        "data": {
+          "admin_only": "Only administrators may open it"
+        },
+        "data_description": {
+          "admin_only": "Off: everyone in the house can look. Only administrators can change settings, either way."
+        },
+        "description": "Notices when electricity is wasted without anybody seeing it: a battery that does not charge, a solar system that falls behind, a freezer that stands still, a house that uses more at night. It never switches anything."
+      }
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Stromwächter",
+        "data": {
+          "admin_only": "Only administrators may open it"
+        },
+        "data_description": {
+          "admin_only": "Off: everyone in the house can look. Only administrators can change settings, either way."
+        }
+      }
+    }
+  },
+  "entity": {
+    "binary_sensor": {
+      "attention": {
+        "name": "Attention"
+      }
+    },
+    "sensor": {
+      "status": {
+        "name": "Status",
+        "state": {
+          "good": "Good",
+          "fair": "Fair",
+          "poor": "Poor"
+        }
+      },
+      "night_use": {
+        "name": "Use at night"
+      }
+    }
+  }
+}

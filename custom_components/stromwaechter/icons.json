@@ -1,0 +1,16 @@
+{
+  "entity": {
+    "sensor": {
+      "status": {
+        "default": "mdi:shield-check",
+        "state": {
+          "fair": "mdi:shield-half-full",
+          "poor": "mdi:shield-alert"
+        }
+      },
+      "night_use": {
+        "default": "mdi:weather-night"
+      }
+    }
+  }
+}

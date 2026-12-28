@@ -1,0 +1,49 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Stromwächter",
+        "data": {
+          "admin_only": "Nur Administratoren dürfen es öffnen"
+        },
+        "data_description": {
+          "admin_only": "Aus: Jeder im Haus kann hineinsehen. Ändern können immer nur Administratoren."
+        },
+        "description": "Merkt, wenn unbemerkt Strom verloren geht: eine Batterie, die nicht lädt, eine Solaranlage, die nachlässt, ein Gefrierschrank, der stillsteht, ein Haus, das nachts mehr braucht. Er schaltet nie etwas."
+      }
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Stromwächter",
+        "data": {
+          "admin_only": "Nur Administratoren dürfen es öffnen"
+        },
+        "data_description": {
+          "admin_only": "Aus: Jeder im Haus kann hineinsehen. Ändern können immer nur Administratoren."
+        }
+      }
+    }
+  },
+  "entity": {
+    "binary_sensor": {
+      "attention": {
+        "name": "Aufmerksamkeit"
+      }
+    },
+    "sensor": {
+      "status": {
+        "name": "Status",
+        "state": {
+          "good": "Gut",
+          "fair": "Mittel",
+          "poor": "Schlecht"
+        }
+      },
+      "night_use": {
+        "name": "Verbrauch in der Nacht"
+      }
+    }
+  }
+}

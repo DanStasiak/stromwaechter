@@ -1,0 +1,14 @@
+# Changelog
+
+## 0.1.0
+First test version. Please tell me what fits your house and what does not.
+- Notices a battery that does not charge, a solar part that falls behind, days without solar power, a house that uses more at night, and a freezer that stands still.
+- Reads up to 400 days back and shows at once what it would have noticed.
+- What draws power at night, and which device draws more than before.
+- An AI can explain a warning and write to the installer, only when you tap.
+- A page, a card for dashboards, and messages to a phone or messenger. English and German.
+- DE: Merkt, wenn eine Batterie nicht lädt, ein Teil der Solaranlage nachlässt, tagelang kein Solarstrom kommt, das Haus nachts mehr braucht oder ein Gefrierschrank stillsteht.
+- DE: Liest bis zu 400 Tage zurück und zeigt sofort, was er bemerkt hätte.
+- DE: Was nachts Strom zieht, und welches Gerät mehr zieht als vorher.
+- DE: Eine KI kann eine Warnung erklären und dem Installateur schreiben, nur wenn du tippst.
+- DE: Eine Seite, eine Karte für Dashboards und Nachrichten aufs Handy oder in den Messenger. Deutsch und Englisch.
